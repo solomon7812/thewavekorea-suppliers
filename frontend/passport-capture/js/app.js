@@ -82,20 +82,20 @@
     });
   }
 
-  // 2) 촬영 + OCR
+  // 2) 촬영/업로드 + OCR
   function bindCaptureScreen() {
-    const frame = $('captureFrame');
-    const input = $('fileInput');
+    const cameraInput = $('fileInputCamera');
+    const uploadInput = $('fileInputUpload');
     const preview = $('capturePreview');
     const placeholder = $('capturePlaceholder');
     const status = $('ocrStatus');
     const nextBtn = $('btnCaptureNext');
     const retakeBtn = $('btnRetake');
 
-    frame.addEventListener('click', () => input.click());
+    $('btnOpenCamera').addEventListener('click', () => cameraInput.click());
+    $('btnOpenUpload').addEventListener('click', () => uploadInput.click());
 
-    input.addEventListener('change', async () => {
-      const file = input.files[0];
+    async function handleFileSelected(file) {
       if (!file) return;
       AppState.imageFile = file;
 
@@ -117,13 +117,17 @@
         status.innerHTML = '<span>✅ 인식이 완료되었습니다. 다음 화면에서 내용을 확인해 주세요.</span>';
         nextBtn.disabled = false;
       } catch (err) {
-        status.innerHTML = `<span>⚠️ ${err.message} 다시 촬영해 주세요.</span>`;
+        status.innerHTML = `<span>⚠️ ${err.message} 다시 촬영하거나 다른 사본을 업로드해 주세요.</span>`;
         nextBtn.disabled = true;
       }
-    });
+    }
+
+    cameraInput.addEventListener('change', () => handleFileSelected(cameraInput.files[0]));
+    uploadInput.addEventListener('change', () => handleFileSelected(uploadInput.files[0]));
 
     retakeBtn.addEventListener('click', () => {
-      input.value = '';
+      cameraInput.value = '';
+      uploadInput.value = '';
       preview.classList.add('hidden');
       placeholder.classList.remove('hidden');
       retakeBtn.style.display = 'none';

@@ -220,6 +220,35 @@ html, body {
   height: 100%;
   object-fit: cover;
 }
+.capture-actions {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.btn-capture-action {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 10px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.15s ease;
+}
+.btn-capture-action:active { transform: scale(0.97); }
+.btn-capture-action.primary-action {
+  background: rgba(0, 113, 227, 0.08);
+  border-color: rgba(0, 113, 227, 0.28);
+  color: var(--accent);
+}
+.action-icon { font-size: 26px; line-height: 1; }
 .tips {
   margin: 0 0 12px;
   padding-left: 18px;

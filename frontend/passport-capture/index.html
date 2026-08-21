@@ -73,28 +73,41 @@
     <!-- 2. 촬영 -->
     <section class="screen" data-screen="capture">
       <div class="screen-inner">
-        <h1 class="title">여권 사진 촬영</h1>
-        <p class="subtitle">사진이 있는 페이지 전체가 잘 보이도록<br>평평한 곳에서 촬영해 주세요.</p>
+        <h1 class="title">여권 사진 촬영 또는 업로드</h1>
+        <p class="subtitle">사진이 있는 페이지 전체가 잘 보이도록<br>지금 촬영하거나, 가지고 계신 여권 사본을 업로드해 주세요.</p>
 
         <div class="capture-frame" id="captureFrame">
           <img id="capturePreview" class="capture-preview hidden" alt="여권 미리보기">
           <div class="capture-placeholder" id="capturePlaceholder">
             <div class="capture-guide"></div>
-            <span>여기를 눌러 촬영</span>
+            <span>아래에서 촬영하거나 사본을 업로드하세요</span>
           </div>
         </div>
-        <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
+
+        <div class="capture-actions">
+          <button type="button" class="btn-capture-action primary-action" id="btnOpenCamera">
+            <span class="action-icon">📷</span>
+            <span>촬영하기</span>
+          </button>
+          <button type="button" class="btn-capture-action" id="btnOpenUpload">
+            <span class="action-icon">🖼️</span>
+            <span>사본 업로드</span>
+          </button>
+        </div>
+        <input type="file" id="fileInputCamera" accept="image/*" capture="environment" class="hidden">
+        <input type="file" id="fileInputUpload" accept="image/*" class="hidden">
 
         <ul class="tips">
           <li>빛 반사 없이, 글자가 선명하게 보이도록 해주세요</li>
           <li>여권 전체 모서리가 프레임 안에 들어오게 해주세요</li>
+          <li>이미 촬영해 둔 사본이 있다면 [사본 업로드]로 바로 선택할 수 있어요</li>
         </ul>
 
         <div id="ocrStatus" class="ocr-status hidden"></div>
       </div>
 
       <div class="cta-bar">
-        <button class="btn-secondary" id="btnRetake" style="display:none;">다시 촬영</button>
+        <button class="btn-secondary" id="btnRetake" style="display:none;">다시 선택</button>
         <button class="btn-primary" id="btnCaptureNext" disabled>정보 확인하기</button>
       </div>
     </section>
