@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
+<title>여권 정보 제출 | 더웨이브코리아</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <span class="brand">더웨이브코리아</span>
+      <div class="progress" id="progress">
+        <span class="step active" data-step="1"></span>
+        <span class="step" data-step="2"></span>
+        <span class="step" data-step="3"></span>
+        <span class="step" data-step="4"></span>
+        <span class="step" data-step="5"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="screens" id="screens">
+
+    <!-- 1. 동의 -->
+    <section class="screen active" data-screen="consent">
+      <div class="screen-inner">
+        <h1 class="large-title">여권 정보를<br>안전하게 제출해 주세요</h1>
+        <p class="subtitle">여행사 <strong id="agencyNameLabel">-</strong>를 통해 예약하신 여정을 위해<br>여권 사진과 연락처, 일행 정보를 수집합니다.</p>
+
+        <div class="card info-card">
+          <div class="info-row">
+            <div class="info-icon">🔒</div>
+            <div>
+              <div class="info-title">암호화 전송·저장</div>
+              <div class="info-desc">여권번호는 저장 시 암호화되며, 원본 사진은 처리 후 안전하게 폐기·보관됩니다.</div>
+            </div>
+          </div>
+          <div class="info-row">
+            <div class="info-icon">⏱️</div>
+            <div>
+              <div class="info-title">1회성 링크</div>
+              <div class="info-desc">이 링크는 1회 제출 후 자동으로 만료됩니다.</div>
+            </div>
+          </div>
+          <div class="info-row">
+            <div class="info-icon">📄</div>
+            <div>
+              <div class="info-title">수집 목적</div>
+              <div class="info-desc">크루즈 승선 수속 및 예약 확인 목적 외에는 사용되지 않습니다.</div>
+            </div>
+          </div>
+        </div>
+
+        <label class="consent-toggle">
+          <input type="checkbox" id="consentCheckbox">
+          <span class="toggle-track"><span class="toggle-thumb"></span></span>
+          <span class="consent-text">
+            <a href="#" id="policyLink">개인정보 수집·이용 안내</a>를 확인했으며 동의합니다.
+            <em>(여권번호는 고유식별정보로, 별도 동의가 필요합니다)</em>
+          </span>
+        </label>
+      </div>
+
+      <div class="cta-bar">
+        <button class="btn-primary" id="btnConsentNext" disabled>동의하고 시작하기</button>
+      </div>
+    </section>
+
+    <!-- 2. 촬영 -->
+    <section class="screen" data-screen="capture">
+      <div class="screen-inner">
+        <h1 class="title">여권 사진 촬영</h1>
+        <p class="subtitle">사진이 있는 페이지 전체가 잘 보이도록<br>평평한 곳에서 촬영해 주세요.</p>
+
+        <div class="capture-frame" id="captureFrame">
+          <img id="capturePreview" class="capture-preview hidden" alt="여권 미리보기">
+          <div class="capture-placeholder" id="capturePlaceholder">
+            <div class="capture-guide"></div>
+            <span>여기를 눌러 촬영</span>
+          </div>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
+
+        <ul class="tips">
+          <li>빛 반사 없이, 글자가 선명하게 보이도록 해주세요</li>
+          <li>여권 전체 모서리가 프레임 안에 들어오게 해주세요</li>
+        </ul>
+
+        <div id="ocrStatus" class="ocr-status hidden"></div>
+      </div>
+
+      <div class="cta-bar">
+        <button class="btn-secondary" id="btnRetake" style="display:none;">다시 촬영</button>
+        <button class="btn-primary" id="btnCaptureNext" disabled>정보 확인하기</button>
+      </div>
+    </section>
+
+    <!-- 3. OCR 확인/수정 -->
+    <section class="screen" data-screen="confirm">
+      <div class="screen-inner">
+        <h1 class="title">인식된 정보 확인</h1>
+        <p class="subtitle">자동으로 인식된 정보입니다. 틀린 부분이 있다면 직접 수정해 주세요.</p>
+
+        <div id="validationBanner" class="banner hidden"></div>
+
+        <div class="card form-card">
+          <div class="field">
+            <label>한글 성명</label>
+            <input type="text" id="f_koreanName" placeholder="예: 이바다">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>영문 성 (Surname)</label>
+              <input type="text" id="f_surname" placeholder="LEE">
+            </div>
+            <div class="field">
+              <label>영문 이름 (Given names)</label>
+              <input type="text" id="f_givenNames" placeholder="BADA">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>성별</label>
+              <select id="f_sex">
+                <option value="F">여성 (F)</option>
+                <option value="M">남성 (M)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>생년월일</label>
+              <input type="date" id="f_dob">
+            </div>
+          </div>
+          <div class="field">
+            <label>국적</label>
+            <input type="text" id="f_nationality" placeholder="KR" maxlength="3">
+          </div>
+          <div class="field">
+            <label>여권번호</label>
+            <input type="text" id="f_passportNumber" placeholder="M12345678" autocapitalize="characters">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>발급일</label>
+              <input type="date" id="f_issueDate">
+            </div>
+            <div class="field">
+              <label>만료일</label>
+              <input type="date" id="f_expiryDate">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cta-bar">
+        <button class="btn-primary" id="btnConfirmNext">다음</button>
+      </div>
+    </section>
+
+    <!-- 4. 연락처 + 일행/루밍 -->
+    <section class="screen" data-screen="contact">
+      <div class="screen-inner">
+        <h1 class="title">연락처 &amp; 일행 정보</h1>
+        <p class="subtitle">여행 중 안내를 위해 연락처와<br>일행/객실 정보를 입력해 주세요.</p>
+
+        <div class="card form-card">
+          <div class="field">
+            <label>휴대폰 번호</label>
+            <input type="tel" id="f_phone" placeholder="010-1234-5678" inputmode="numeric">
+          </div>
+        </div>
+
+        <div class="section-label">일행 · 루밍 정보</div>
+        <div class="card form-card">
+          <div class="field-row">
+            <div class="field">
+              <label>일행 그룹 번호</label>
+              <input type="number" id="f_groupNo" placeholder="1" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label>루밍(객실) 그룹 번호</label>
+              <input type="number" id="f_roomingGroup" placeholder="1" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>희망 캐빈 타입</label>
+              <input type="text" id="f_cabinType" placeholder="예: IP2">
+            </div>
+            <div class="field">
+              <label>객실 정원</label>
+              <input type="number" id="f_maxOccupancy" placeholder="2" inputmode="numeric">
+            </div>
+          </div>
+          <p class="field-help">같은 객실을 쓰는 일행은 동일한 루밍 그룹 번호로 입력해 주세요. 잘 모르시면 비워두셔도 됩니다.</p>
+        </div>
+
+        <div class="section-label">건강 관련 (선택)</div>
+        <div class="card form-card">
+          <div class="field">
+            <label>특이사항</label>
+            <textarea id="f_medicalNotes" rows="2" placeholder="예: 인슐린 소지, 개인 휠체어 사용 등"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="cta-bar">
+        <button class="btn-primary" id="btnContactNext">최종 확인으로</button>
+      </div>
+    </section>
+
+    <!-- 5. 최종 확인 & 제출 -->
+    <section class="screen" data-screen="review">
+      <div class="screen-inner">
+        <h1 class="title">최종 확인</h1>
+        <p class="subtitle">제출 후에는 수정이 어려우니<br>내용을 다시 한 번 확인해 주세요.</p>
+
+        <div class="card review-card" id="reviewList"></div>
+
+        <p class="disclaimer">제출 시 위 정보가 암호화되어 전송되며, 여권 사진 원본은 안전한 저장소에 암호화 보관됩니다.</p>
+      </div>
+
+      <div class="cta-bar">
+        <button class="btn-primary" id="btnSubmit">제출하기</button>
+      </div>
+    </section>
+
+    <!-- 6. 완료 -->
+    <section class="screen" data-screen="done">
+      <div class="screen-inner center">
+        <div class="success-check">✓</div>
+        <h1 class="title">제출이 완료되었습니다</h1>
+        <p class="subtitle">소중한 정보 감사합니다.<br>추가 안내는 담당 여행사를 통해 전달드립니다.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="js/state.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
