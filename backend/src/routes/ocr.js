@@ -50,6 +50,7 @@ ocrRouter.post('/api/passport/ocr', upload.single('passportImage'), async (req, 
       requestId: ocrResult.requestId,
       agencyName: tokenCheck.payload.agencyName,
       mrzChecksumValid: ocrResult.mrz?.checks?.allValid ?? null,
+      dateOfIssueSource: ocrResult.fieldConfidence?.dateOfIssue ?? null,
     });
 
     res.json({
@@ -69,6 +70,9 @@ ocrRouter.post('/api/passport/ocr', upload.single('passportImage'), async (req, 
         mrzDetected: Boolean(ocrResult.mrz),
         mrzChecksum: ocrResult.mrz?.checks || null,
         issueDate: issueDateCheck,
+        // 'template': OCR 벤더가 명명된 필드로 직접 반환 / 'anchor-fallback': 라벨 주변 탐색으로 보강
+        // / 'not-found': 인식 실패, 사용자가 반드시 직접 입력해야 함
+        dateOfIssueSource: ocrResult.fieldConfidence?.dateOfIssue ?? 'not-found',
       },
       prefill: {
         agencyName: tokenCheck.payload.agencyName,

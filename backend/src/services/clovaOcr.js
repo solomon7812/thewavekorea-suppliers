@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { env } from '../config/env.js';
 import { parseTD3 } from './mrzParser.js';
+import { resolveDateOfIssue, extractDateFromText } from './passportDateExtract.js';
 
 /**
  * Naver Clova OCR (여권/Passport 템플릿) 클라이언트.
@@ -89,5 +90,24 @@ export async function recognizePassport(imageBuffer, format = 'jpg') {
     }
   }
 
-  return { requestId, ocrFields, mrz, raw: json };
+  // 발급일은 MRZ에 없고 OCR 벤더/여권 서식마다 신뢰도가 크게 갈리는 필드라
+  // "명명된 필드 → 라벨 앵커 폴백" 2단계로 별도 보강 추출한다.
+  const issueDateResolved = resolveDateOfIssue({
+    namedFieldValue: ocrFields.dateOfIssue,
+    flatFields: fields,
+  });
+  ocrFields.dateOfIssue = issueDateResolved.value;
+
+  // 만료일도 같은 정규화 로직을 적용해 인쇄 포맷 편차를 흡수한다 (MRZ 값이 우선순위는 더 높음).
+  if (ocrFields.dateOfExpiry) {
+    ocrFields.dateOfExpiry = extractDateFromText(ocrFields.dateOfExpiry) || ocrFields.dateOfExpiry;
+  }
+
+  return {
+    requestId,
+    ocrFields,
+    mrz,
+    fieldConfidence: { dateOfIssue: issueDateResolved.source },
+    raw: json,
+  };
 }

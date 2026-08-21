@@ -66,6 +66,9 @@ node scripts/issue-link.js --agency="OO여행사" --group="5월 팬스타 크루
    실제 DB 연동을 구현할 것.
 4. **`clovaOcr.js`의 `FIELD_NAME_MAP`**은 실제 Clova OCR 콘솔에서 발급받은 여권 템플릿의
    응답 필드명에 맞춰 조정해야 한다.
-5. **Notion 데이터베이스 접근 권한**을 내부 담당자로 제한하고, 여권번호 컬럼이 포함된 뷰를
+5. **발급일 앵커 폴백(`passportDateExtract.js`)**은 Clova 응답의 `images[0].fields[]`가
+   `boundingPoly.vertices` 좌표를 포함한다는 가정하에 동작한다. 실제 응답에 좌표가 없거나
+   구조가 다르면 `findIssueDateNearLabel()`의 필드 접근 방식을 그에 맞게 조정할 것.
+6. **Notion 데이터베이스 접근 권한**을 내부 담당자로 제한하고, 여권번호 컬럼이 포함된 뷰를
    외부 공유 링크로 노출하지 않도록 워크스페이스 설정을 점검할 것.
-6. **CORS**: `ALLOWED_ORIGINS`에 실제 프론트엔드 배포 도메인만 등록할 것.
+7. **CORS**: `ALLOWED_ORIGINS`에 실제 프론트엔드 배포 도메인만 등록할 것.

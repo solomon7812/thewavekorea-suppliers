@@ -150,11 +150,22 @@
     $('f_issueDate').value = p.dateOfIssue || '';
     $('f_expiryDate').value = p.dateOfExpiry || '';
 
-    const banner = $('validationBanner');
+    // 발급일은 MRZ에 없어 OCR 신뢰도가 가장 낮은 필드다. template(벤더가 직접 인식)이
+    // 아니면(라벨 주변 추정/인식 실패) 사용자가 반드시 실물 여권과 대조하도록 강조 표시한다.
     const v = AppState.validation;
+    const issueDateNeedsReview = v?.dateOfIssueSource && v.dateOfIssueSource !== 'template';
+    $('field_issueDate').classList.toggle('needs-review', Boolean(issueDateNeedsReview));
+    $('issueDateBadge').classList.toggle('hidden', !issueDateNeedsReview);
+
+    const banner = $('validationBanner');
     const messages = [];
     if (v?.mrzChecksum && !v.mrzChecksum.allValid) {
       messages.push('여권 인식 정확도가 낮습니다. 각 항목을 실제 여권과 대조해 주세요.');
+    }
+    if (v?.dateOfIssueSource === 'not-found') {
+      messages.push('발급일을 자동으로 인식하지 못했습니다. 여권을 보고 직접 입력해 주세요.');
+    } else if (v?.dateOfIssueSource === 'anchor-fallback') {
+      messages.push('발급일 인식 신뢰도가 낮습니다. 아래 발급일 항목을 여권과 꼭 대조해 주세요.');
     }
     if (v?.issueDate && !v.issueDate.valid) {
       messages.push(...v.issueDate.errors);

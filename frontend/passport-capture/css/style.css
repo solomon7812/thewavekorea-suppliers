@@ -256,6 +256,27 @@ html, body {
   color: var(--text-secondary);
   margin-bottom: 6px;
 }
+.field-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: rgba(255, 159, 10, 0.18);
+  color: #b25400;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.field.needs-review {
+  margin: 0 -12px;
+  padding: 12px 12px;
+  border-radius: 10px;
+  background: rgba(255, 159, 10, 0.08);
+}
+.field.needs-review input {
+  color: var(--danger);
+  font-weight: 600;
+}
 .field input,
 .field select,
 .field textarea {
