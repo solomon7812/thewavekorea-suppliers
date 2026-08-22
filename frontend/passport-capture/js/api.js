@@ -2,9 +2,16 @@
 const API_BASE = '';
 
 const Api = {
-  async ocr(uploadToken, imageFile) {
+  async getBooking(token) {
+    const res = await fetch(`${API_BASE}/api/booking/${encodeURIComponent(token)}`);
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || '예약 정보를 불러오지 못했습니다.');
+    return json;
+  },
+
+  async ocr(token, imageFile) {
     const form = new FormData();
-    form.append('uploadToken', uploadToken);
+    form.append('token', token);
     form.append('passportImage', imageFile);
 
     const res = await fetch(`${API_BASE}/api/passport/ocr`, {

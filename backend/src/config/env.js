@@ -41,8 +41,15 @@ export const env = {
     databaseId: () => required('NOTION_DATABASE_ID'),
   },
 
-  uploadToken: {
-    secret: () => required('UPLOAD_TOKEN_SECRET'),
-    ttlDays: Number(optional('UPLOAD_TOKEN_TTL_DAYS', 7)),
+  supabase: {
+    url: () => required('SUPABASE_URL'),
+    // service_role 키: RLS를 우회하므로 반드시 서버 환경변수로만 보관 (프론트/어드민에 노출 금지)
+    serviceRoleKey: () => required('SUPABASE_SERVICE_ROLE_KEY'),
   },
+
+  bookingToken: {
+    ttlDays: Number(optional('BOOKING_TOKEN_TTL_DAYS', 14)),
+  },
+
+  frontendBaseUrl: optional('FRONTEND_BASE_URL', 'https://suppliers.thewavekorea.com/passport-capture/'),
 };

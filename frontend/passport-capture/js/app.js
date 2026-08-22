@@ -1,88 +1,196 @@
 (function () {
-  const SCREENS = ['consent', 'capture', 'confirm', 'contact', 'review', 'done'];
-  let currentIndex = 0;
-
   const $ = (id) => document.getElementById(id);
 
-  // 토큰 payload는 한글(에이전시명/그룹명)을 포함하므로 UTF-8로 디코딩해야 한다.
-  // atob()는 바이트를 Latin-1 문자열로 반환하므로 그대로 JSON.parse하면 한글이 깨진다.
-  function base64UrlDecodeUtf8(base64url) {
-    const std = base64url.replace(/-/g, '+').replace(/_/g, '/');
-    const binary = atob(std);
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    return new TextDecoder('utf-8').decode(bytes);
+  const STAGE_INDEX = {
+    loading: 0, 'confirm-booking': 0,
+    consent: 1,
+    roster: 2, capture: 2, 'confirm-passport': 2,
+    done: 3,
+  };
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str == null ? '' : String(str);
+    return div.innerHTML;
   }
 
   function showScreen(name) {
-    currentIndex = SCREENS.indexOf(name);
     document.querySelectorAll('.screen').forEach((el) => {
       el.classList.toggle('active', el.dataset.screen === name);
     });
+    const stage = STAGE_INDEX[name] ?? 0;
     document.querySelectorAll('.progress .step').forEach((el, i) => {
-      el.classList.toggle('active', i === currentIndex);
-      el.classList.toggle('done', i < currentIndex);
+      el.classList.toggle('active', i === stage);
+      el.classList.toggle('done', i < stage);
     });
     window.scrollTo(0, 0);
   }
 
-  function init() {
+  function showFatalError(html) {
+    document.body.innerHTML =
+      `<div style="padding:40px 24px;text-align:center;font-family:-apple-system,sans-serif;">${html}</div>`;
+  }
+
+  // ---------- 모달 (네이티브 alert 대체) ----------
+  function showModal(title, body) {
+    $('modalTitle').textContent = title;
+    $('modalBody').textContent = body;
+    $('modalOverlay').classList.remove('hidden');
+  }
+  function hideModal() { $('modalOverlay').classList.add('hidden'); }
+
+  function bindModal() {
+    $('modalClose').addEventListener('click', hideModal);
+    $('modalOverlay').addEventListener('click', (e) => { if (e.target === $('modalOverlay')) hideModal(); });
+  }
+
+  // ---------- 0. 초기 로딩 ----------
+  async function init() {
+    bindModal();
+    bindConfirmBookingScreen();
+    bindConsentScreen();
+    bindRosterScreen();
+    bindCaptureScreen();
+    bindConfirmPassportScreen();
+
     const params = new URLSearchParams(window.location.search);
     const token = params.get('token');
     if (!token) {
-      document.body.innerHTML =
-        '<div style="padding:40px 24px;text-align:center;font-family:-apple-system,sans-serif;">' +
-        '유효한 접속 링크가 아닙니다.<br>담당 여행사에 링크를 다시 요청해 주세요.</div>';
-      return;
+      return showFatalError('유효한 접속 링크가 아닙니다.<br>담당 여행사에 링크를 다시 요청해 주세요.');
     }
-    AppState.uploadToken = token;
+    AppState.token = token;
 
-    let payload = null;
     try {
-      const [payloadB64] = token.split('.');
-      payload = JSON.parse(base64UrlDecodeUtf8(payloadB64));
-    } catch {
-      payload = null;
+      const result = await Api.getBooking(token);
+      AppState.booking = result.booking;
+      AppState.roster = result.roster;
+      renderBookingConfirm();
+      if (result.allSubmitted) {
+        showScreen('done');
+      } else {
+        showScreen('confirm-booking');
+      }
+    } catch (err) {
+      showFatalError(escapeHtml(err.message));
     }
-    if (payload) {
-      AppState.prefill = payload;
-      $('agencyNameLabel').textContent = payload.agencyName || '더웨이브코리아';
-    }
-
-    bindConsentScreen();
-    bindCaptureScreen();
-    bindConfirmScreen();
-    bindContactScreen();
-    bindReviewScreen();
-
-    showScreen('consent');
   }
 
-  // 1) 동의
+  // ---------- 1. 예약자 정보 확인 ----------
+  function renderBookingConfirm() {
+    const b = AppState.booking;
+    const parts = [b.eventName, b.route, b.departureDate ? `출발 ${b.departureDate}` : null].filter(Boolean);
+    $('eventSummary').textContent = parts.join(' · ') || '예약 정보';
+    $('cb_leadName').textContent = b.leadName || '-';
+    $('cb_leadPhone').textContent = b.leadPhone || '-';
+    $('cb_partySize').textContent = b.partySize ? `${b.partySize}명` : '-';
+    $('cb_cabinType').textContent = b.cabinType || '-';
+    $('cb_agency').textContent = [b.agencyName, b.groupName].filter(Boolean).join(' / ') || '-';
+
+    $('cb_rosterList').innerHTML = AppState.roster.length
+      ? AppState.roster
+          .map((r) => `<div class="roster-preview-row"><span><span class="seq">${r.seq}.</span>${escapeHtml(r.koreanName)}</span></div>`)
+          .join('')
+      : '<div class="roster-preview-row">등록된 명단이 없습니다.</div>';
+  }
+
+  function bindConfirmBookingScreen() {
+    $('btnBookingConfirm').addEventListener('click', () => showScreen('consent'));
+    $('btnBookingWrong').addEventListener('click', () => {
+      showModal(
+        '예약 정보 확인 필요',
+        '표시된 정보가 실제 예약과 다르면 여권을 제출하지 마시고, 담당 여행사로 먼저 연락해 정보를 수정해 주세요.',
+      );
+    });
+  }
+
+  // ---------- 2. 동의 ----------
   function bindConsentScreen() {
     const checkbox = $('consentCheckbox');
     const nextBtn = $('btnConsentNext');
-    checkbox.addEventListener('change', () => {
-      nextBtn.disabled = !checkbox.checked;
-    });
+    checkbox.addEventListener('change', () => { nextBtn.disabled = !checkbox.checked; });
+
     $('policyLink').addEventListener('click', (e) => {
       e.preventDefault();
-      alert(
-        '[개인정보 수집·이용 안내]\n\n' +
-          '수집 항목: 성명, 생년월일, 성별, 국적, 여권번호, 여권 발급일/만료일, 여권 사진, 휴대폰번호, 일행/루밍 정보\n' +
-          '수집 목적: 크루즈 승선 수속 및 예약 확인\n' +
-          '보유 기간: 여행 종료 후 관련 법령이 정한 기간까지, 여권 원본 사진은 암호화 보관 후 자동 파기\n' +
-          '제3자 제공: 승선 수속을 위해 선사에 필요한 범위 내에서만 제공\n' +
+      showModal(
+        '개인정보 수집·이용 안내',
+        '수집 항목: 성명, 생년월일, 성별, 국적, 여권번호, 여권 발급일/만료일, 여권 사진, 건강 특이사항(선택)\n\n' +
+          '수집 목적: 크루즈 승선 수속 및 예약 확인\n\n' +
+          '보유 기간: 여행 종료 후 관련 법령이 정한 기간까지, 여권 원본 사진은 암호화 보관 후 자동 파기\n\n' +
+          '제3자 제공: 승선 수속을 위해 선사에 필요한 범위 내에서만 제공\n\n' +
           '처리 위탁: OCR 인식(네이버클라우드), 데이터 관리(Notion)',
       );
     });
+
     nextBtn.addEventListener('click', () => {
       AppState.consent.agreed = true;
       AppState.consent.agreedAt = new Date().toISOString();
-      showScreen('capture');
+      renderRosterChecklist();
+      showScreen('roster');
     });
   }
 
-  // 2) 촬영/업로드 + OCR
+  // ---------- 3. 명단 체크리스트 ----------
+  function renderRosterChecklist() {
+    const list = $('rosterChecklist');
+    list.innerHTML = AppState.roster
+      .map((r) => {
+        const statusClass = r.submitted ? (r.matchStatus === 'unmatched' ? 'unmatched' : 'done') : 'pending';
+        const statusText = r.submitted ? (r.matchStatus === 'unmatched' ? '확인 필요' : '완료') : '대기';
+        return `<div class="roster-item" data-roster-id="${r.id}">
+          <span class="roster-item-name">${escapeHtml(r.koreanName)}</span>
+          <span class="roster-item-status ${statusClass}">${statusText}</span>
+          <span class="roster-item-chevron">›</span>
+        </div>`;
+      })
+      .join('');
+
+    list.querySelectorAll('.roster-item').forEach((el) => {
+      el.addEventListener('click', () => {
+        const roster = AppState.roster.find((r) => r.id === el.dataset.rosterId);
+        if (roster) startCaptureFor({ rosterId: roster.isExtra ? null : roster.id, name: roster.koreanName });
+      });
+    });
+
+    const requiredRoster = AppState.roster.filter((r) => !r.isExtra);
+    const allDone = requiredRoster.length > 0 && requiredRoster.every((r) => r.submitted);
+    $('btnRosterDone').disabled = !allDone;
+  }
+
+  function bindRosterScreen() {
+    $('btnAddExtra').addEventListener('click', () => {
+      $('extraNameInput').value = '';
+      $('extraNameOverlay').classList.remove('hidden');
+      $('extraNameInput').focus();
+    });
+    $('extraNameCancel').addEventListener('click', () => $('extraNameOverlay').classList.add('hidden'));
+    $('extraNameConfirm').addEventListener('click', () => {
+      const name = $('extraNameInput').value.trim();
+      if (!name) return;
+      $('extraNameOverlay').classList.add('hidden');
+      startCaptureFor({ rosterId: null, name });
+    });
+    $('btnRosterDone').addEventListener('click', () => showScreen('done'));
+  }
+
+  // ---------- 4. 촬영/업로드 ----------
+  function resetCaptureUI() {
+    $('fileInputCamera').value = '';
+    $('fileInputUpload').value = '';
+    $('capturePreview').classList.add('hidden');
+    $('capturePlaceholder').classList.remove('hidden');
+    $('btnRetake').style.display = 'none';
+    $('ocrStatus').classList.add('hidden');
+    $('btnCaptureNext').disabled = true;
+  }
+
+  function startCaptureFor(target) {
+    AppState.currentTarget = target;
+    resetPassportDraft();
+    resetCaptureUI();
+    $('captureTargetTitle').textContent = `${target.name}님의 여권`;
+    showScreen('capture');
+  }
+
   function bindCaptureScreen() {
     const cameraInput = $('fileInputCamera');
     const uploadInput = $('fileInputUpload');
@@ -94,10 +202,13 @@
 
     $('btnOpenCamera').addEventListener('click', () => cameraInput.click());
     $('btnOpenUpload').addEventListener('click', () => uploadInput.click());
+    $('btnBackToRosterFromCapture').addEventListener('click', () => {
+      renderRosterChecklist();
+      showScreen('roster');
+    });
 
     async function handleFileSelected(file) {
       if (!file) return;
-      AppState.imageFile = file;
 
       preview.src = URL.createObjectURL(file);
       preview.classList.remove('hidden');
@@ -109,40 +220,32 @@
       status.innerHTML = '<span class="spinner"></span><span>여권 정보를 인식하는 중입니다…</span>';
 
       try {
-        const result = await Api.ocr(AppState.uploadToken, file);
+        const result = await Api.ocr(AppState.token, file);
         AppState.imageStorageKey = result.imageStorageKey;
         AppState.validation = result.validation;
         Object.assign(AppState.passport, result.passport);
+        if (!AppState.passport.koreanName) AppState.passport.koreanName = AppState.currentTarget.name;
 
         status.innerHTML = '<span>✅ 인식이 완료되었습니다. 다음 화면에서 내용을 확인해 주세요.</span>';
         nextBtn.disabled = false;
       } catch (err) {
-        status.innerHTML = `<span>⚠️ ${err.message} 다시 촬영하거나 다른 사본을 업로드해 주세요.</span>`;
+        status.innerHTML = `<span>⚠️ ${escapeHtml(err.message)} 다시 촬영하거나 다른 사본을 업로드해 주세요.</span>`;
         nextBtn.disabled = true;
       }
     }
 
     cameraInput.addEventListener('change', () => handleFileSelected(cameraInput.files[0]));
     uploadInput.addEventListener('change', () => handleFileSelected(uploadInput.files[0]));
-
-    retakeBtn.addEventListener('click', () => {
-      cameraInput.value = '';
-      uploadInput.value = '';
-      preview.classList.add('hidden');
-      placeholder.classList.remove('hidden');
-      retakeBtn.style.display = 'none';
-      status.classList.add('hidden');
-      nextBtn.disabled = true;
-    });
+    retakeBtn.addEventListener('click', () => resetCaptureUI());
 
     nextBtn.addEventListener('click', () => {
-      fillConfirmForm();
-      showScreen('confirm');
+      fillConfirmPassportForm();
+      showScreen('confirm-passport');
     });
   }
 
-  // 3) OCR 결과 확인/수정
-  function fillConfirmForm() {
+  // ---------- 5. OCR 결과 확인/수정 ----------
+  function fillConfirmPassportForm() {
     const p = AppState.passport;
     $('f_koreanName').value = p.koreanName || '';
     $('f_surname').value = p.surname || '';
@@ -153,9 +256,8 @@
     $('f_passportNumber').value = p.passportNumber || '';
     $('f_issueDate').value = p.dateOfIssue || '';
     $('f_expiryDate').value = p.dateOfExpiry || '';
+    $('f_medicalNotes').value = AppState.medicalNotes || '';
 
-    // 발급일은 MRZ에 없어 OCR 신뢰도가 가장 낮은 필드다. template(벤더가 직접 인식)이
-    // 아니면(라벨 주변 추정/인식 실패) 사용자가 반드시 실물 여권과 대조하도록 강조 표시한다.
     const v = AppState.validation;
     const issueDateNeedsReview = v?.dateOfIssueSource && v.dateOfIssueSource !== 'template';
     $('field_issueDate').classList.toggle('needs-review', Boolean(issueDateNeedsReview));
@@ -183,8 +285,8 @@
     }
   }
 
-  function bindConfirmScreen() {
-    $('btnConfirmNext').addEventListener('click', () => {
+  function bindConfirmPassportScreen() {
+    $('btnConfirmSubmit').addEventListener('click', async () => {
       const p = AppState.passport;
       p.koreanName = $('f_koreanName').value.trim();
       p.surname = $('f_surname').value.trim().toUpperCase();
@@ -195,98 +297,61 @@
       p.passportNumber = $('f_passportNumber').value.trim().toUpperCase();
       p.dateOfIssue = $('f_issueDate').value;
       p.dateOfExpiry = $('f_expiryDate').value;
+      AppState.medicalNotes = $('f_medicalNotes').value.trim();
 
-      if (!p.surname || !p.givenNames || !p.passportNumber || !p.dateOfBirth || !p.dateOfIssue || !p.dateOfExpiry) {
-        alert('필수 항목을 모두 입력해 주세요.');
+      if (!p.koreanName || !p.surname || !p.givenNames || !p.passportNumber || !p.dateOfBirth || !p.dateOfIssue || !p.dateOfExpiry) {
+        showModal('필수 항목 누락', '필수 항목을 모두 입력해 주세요.');
         return;
       }
       if (new Date(p.dateOfIssue) >= new Date(p.dateOfExpiry)) {
-        alert('발급일이 만료일보다 늦을 수 없습니다.');
+        showModal('날짜 확인 필요', '발급일이 만료일보다 늦을 수 없습니다.');
         return;
       }
 
-      $('f_groupNo').value = AppState.prefill.groupNo || '';
-      showScreen('contact');
-    });
-  }
-
-  // 4) 연락처 + 일행/루밍
-  function bindContactScreen() {
-    $('btnContactNext').addEventListener('click', () => {
-      const c = AppState.contact;
-      c.phone = $('f_phone').value.trim();
-      c.groupNo = $('f_groupNo').value.trim();
-      c.roomingGroup = $('f_roomingGroup').value.trim();
-      c.cabinType = $('f_cabinType').value.trim();
-      c.maxOccupancy = $('f_maxOccupancy').value.trim();
-      c.medicalNotes = $('f_medicalNotes').value.trim();
-
-      if (!/^01[0-9]-?\d{3,4}-?\d{4}$/.test(c.phone)) {
-        alert('휴대폰 번호 형식을 확인해 주세요. (예: 010-1234-5678)');
-        return;
-      }
-
-      renderReview();
-      showScreen('review');
-    });
-  }
-
-  // 5) 최종 확인
-  function renderReview() {
-    const p = AppState.passport;
-    const c = AppState.contact;
-    const rows = [
-      ['한글 성명', p.koreanName || '-'],
-      ['영문 성명', `${p.surname} ${p.givenNames}`],
-      ['성별', p.sex === 'F' ? '여성' : '남성'],
-      ['생년월일', p.dateOfBirth],
-      ['국적', p.nationality],
-      ['여권번호', p.passportNumber],
-      ['발급일', p.dateOfIssue],
-      ['만료일', p.dateOfExpiry],
-      ['휴대폰', c.phone],
-      ['일행 그룹', c.groupNo || '-'],
-      ['루밍 그룹', c.roomingGroup || '-'],
-      ['희망 캐빈', c.cabinType || '-'],
-      ['객실 정원', c.maxOccupancy || '-'],
-    ];
-    $('reviewList').innerHTML = rows
-      .map(
-        ([label, value]) =>
-          `<div class="review-row"><span class="label">${label}</span><span class="value">${escapeHtml(String(value))}</span></div>`,
-      )
-      .join('');
-  }
-
-  function escapeHtml(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-  }
-
-  function bindReviewScreen() {
-    $('btnSubmit').addEventListener('click', async () => {
-      const btn = $('btnSubmit');
+      const btn = $('btnConfirmSubmit');
       btn.disabled = true;
       btn.textContent = '제출 중…';
       try {
-        await Api.submit({
-          uploadToken: AppState.uploadToken,
+        const result = await Api.submit({
+          token: AppState.token,
           imageStorageKey: AppState.imageStorageKey,
-          passport: AppState.passport,
-          contact: {
-            ...AppState.contact,
-            groupNo: AppState.contact.groupNo || undefined,
-            roomingGroup: AppState.contact.roomingGroup || undefined,
-            maxOccupancy: AppState.contact.maxOccupancy || undefined,
-          },
+          passport: p,
+          rosterId: AppState.currentTarget.rosterId,
+          medicalNotes: AppState.medicalNotes || undefined,
           consent: AppState.consent,
         });
-        showScreen('done');
+
+        const rosterItem = AppState.currentTarget.rosterId
+          ? AppState.roster.find((r) => r.id === AppState.currentTarget.rosterId)
+          : null;
+        if (rosterItem) {
+          rosterItem.submitted = true;
+          rosterItem.matchStatus = result.matchStatus;
+        } else {
+          AppState.roster.push({
+            id: `extra-${Date.now()}`,
+            seq: AppState.roster.length + 1,
+            koreanName: p.koreanName,
+            submitted: true,
+            matchStatus: 'extra',
+            isExtra: true,
+          });
+        }
+
+        if (result.matchStatus === 'unmatched') {
+          showModal(
+            '명단과 다른 이름으로 인식됨',
+            '선택하신 명단 이름과 여권에서 확인한 이름이 다릅니다. 담당 여행사가 다시 확인할 예정이니, 본인 여권이 맞는지 한 번 더 확인해 주세요.',
+          );
+        }
+
+        renderRosterChecklist();
+        showScreen(result.allSubmitted ? 'done' : 'roster');
       } catch (err) {
-        alert(err.message);
+        showModal('제출 실패', err.message);
+      } finally {
         btn.disabled = false;
-        btn.textContent = '제출하기';
+        btn.textContent = '이 정보로 제출';
       }
     });
   }

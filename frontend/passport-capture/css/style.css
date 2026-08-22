@@ -415,9 +415,79 @@ html, body {
   background: var(--surface);
   color: var(--accent);
   border: 1px solid var(--border);
-  flex: 0 0 110px;
+  flex: 0 1 100px;
+  padding: 0 8px;
 }
 .btn-secondary:active { transform: scale(0.98); }
+.btn-secondary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.spinner-lg {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+/* 예약자 정보 확인 화면 */
+.roster-preview { padding: 6px 18px; }
+.roster-preview .roster-preview-row {
+  display: flex; justify-content: space-between; padding: 10px 0;
+  border-bottom: 1px solid var(--border); font-size: 14.5px;
+}
+.roster-preview .roster-preview-row:last-child { border-bottom: none; }
+.roster-preview .roster-preview-row .seq { color: var(--text-secondary); margin-right: 10px; }
+
+/* 명단 체크리스트 */
+.roster-checklist { padding: 6px; }
+.roster-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 12px; border-radius: 14px; cursor: pointer;
+  transition: background 0.12s ease;
+}
+.roster-item:active { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.roster-item + .roster-item { border-top: 1px solid var(--border); }
+.roster-item-name { flex: 1; font-size: 15.5px; font-weight: 500; }
+.roster-item-status {
+  font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+}
+.roster-item-status.pending { background: var(--border); color: var(--text-secondary); }
+.roster-item-status.done { background: rgba(52,199,89,0.16); color: var(--success); }
+.roster-item-status.unmatched { background: rgba(255,159,10,0.18); color: #b25400; }
+.roster-item-chevron { color: var(--text-secondary); font-size: 15px; }
+
+.btn-add-extra {
+  width: 100%;
+  margin-top: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--border);
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-add-extra:active { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+/* 모달 (동의 화면 안내, 명단 외 인원 추가 등) */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+  display: flex; align-items: flex-end; justify-content: center; z-index: 100;
+}
+.modal-sheet {
+  background: var(--surface); width: 100%; max-width: 560px;
+  border-radius: 20px 20px 0 0;
+  padding: 22px 20px calc(20px + var(--safe-bottom));
+}
+.modal-title { font-size: 16px; font-weight: 700; margin: 0 0 12px; }
+.modal-body {
+  font-size: 13.5px; line-height: 1.6; color: var(--text-secondary);
+  white-space: pre-line; margin-bottom: 18px; max-height: 50vh; overflow-y: auto;
+}
+.form-actions-inline { display: flex; gap: 10px; margin-top: 18px; }
+.form-actions-inline .btn-primary, .form-actions-inline .btn-secondary { flex: 1; height: 46px; }
 
 @media (min-width: 560px) {
   .app { align-items: center; }

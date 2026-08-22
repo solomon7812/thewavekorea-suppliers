@@ -5,7 +5,9 @@ import { env } from './config/env.js';
 import { healthRouter } from './routes/health.js';
 import { ocrRouter } from './routes/ocr.js';
 import { submitRouter } from './routes/submit.js';
-import { globalLimiter, ocrLimiter, submitLimiter } from './middleware/rateLimiters.js';
+import { bookingRouter } from './routes/booking.js';
+import { adminRouter } from './routes/admin.js';
+import { globalLimiter, ocrLimiter, submitLimiter, bookingLimiter, adminLimiter } from './middleware/rateLimiters.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -41,8 +43,10 @@ app.use(express.json({ limit: '256kb' }));
 app.use(globalLimiter);
 
 app.use(healthRouter);
+app.use(bookingLimiter, bookingRouter);
 app.use(ocrLimiter, ocrRouter);
 app.use(submitLimiter, submitRouter);
+app.use(adminLimiter, adminRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

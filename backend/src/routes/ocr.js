@@ -3,8 +3,7 @@ import multer from 'multer';
 import { recognizePassport } from '../services/clovaOcr.js';
 import { validateIssueDate } from '../services/mrzParser.js';
 import { storeEncryptedPassportImage } from '../services/objectStorage.js';
-import { verifyUploadToken } from '../services/uploadToken.js';
-import { isTokenUsed } from '../services/usedTokenStore.js';
+import { resolveBookingToken } from '../services/bookingToken.js';
 import { auditLog } from '../services/auditLog.js';
 
 const upload = multer({
@@ -23,13 +22,10 @@ export const ocrRouter = Router();
 
 ocrRouter.post('/api/passport/ocr', upload.single('passportImage'), async (req, res, next) => {
   try {
-    const { uploadToken } = req.body;
-    const tokenCheck = verifyUploadToken(uploadToken);
+    const { token } = req.body;
+    const tokenCheck = await resolveBookingToken(token);
     if (!tokenCheck.valid) {
       return res.status(401).json({ error: tokenCheck.error });
-    }
-    if (isTokenUsed(tokenCheck.payload.jti)) {
-      return res.status(409).json({ error: '이미 제출이 완료된 링크입니다.' });
     }
     if (!req.file) {
       return res.status(400).json({ error: '여권 이미지가 필요합니다.' });
@@ -48,7 +44,7 @@ ocrRouter.post('/api/passport/ocr', upload.single('passportImage'), async (req, 
 
     auditLog('passport_ocr_success', {
       requestId: ocrResult.requestId,
-      agencyName: tokenCheck.payload.agencyName,
+      bookingId: tokenCheck.booking.id,
       mrzChecksumValid: ocrResult.mrz?.checks?.allValid ?? null,
       dateOfIssueSource: ocrResult.fieldConfidence?.dateOfIssue ?? null,
     });
@@ -73,11 +69,6 @@ ocrRouter.post('/api/passport/ocr', upload.single('passportImage'), async (req, 
         // 'template': OCR 벤더가 명명된 필드로 직접 반환 / 'anchor-fallback': 라벨 주변 탐색으로 보강
         // / 'not-found': 인식 실패, 사용자가 반드시 직접 입력해야 함
         dateOfIssueSource: ocrResult.fieldConfidence?.dateOfIssue ?? 'not-found',
-      },
-      prefill: {
-        agencyName: tokenCheck.payload.agencyName,
-        groupName: tokenCheck.payload.groupName,
-        groupNo: tokenCheck.payload.groupNo,
       },
     });
   } catch (err) {

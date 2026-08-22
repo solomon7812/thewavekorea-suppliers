@@ -2,19 +2,31 @@
 // 새로고침 시 초기화되도록 의도적으로 localStorage/sessionStorage에 저장하지 않는다.
 // (여권 이미지·번호 등 민감정보를 브라우저 저장소에 남기지 않기 위함)
 const AppState = {
-  uploadToken: null,
-  prefill: { agencyName: '', groupName: '', groupNo: null },
+  token: null,
+  booking: null,       // { id, eventName, route, departureDate, leadName, leadPhone, partySize, cabinType, agencyName, groupName }
+  roster: [],           // [{ id, seq, koreanName, roomingGroup, submitted, matchStatus }]
+
+  // 현재 촬영/제출 대상. rosterId가 있으면 사전 명단 인원, null이면 "명단에 없는 인원"
+  currentTarget: { rosterId: null, name: '' },
+
   imageStorageKey: null,
-  imageFile: null,
   passport: {
     koreanName: '', surname: '', givenNames: '', sex: 'F',
     dateOfBirth: '', nationality: '', passportNumber: '',
     dateOfIssue: '', dateOfExpiry: '',
   },
-  contact: {
-    phone: '', groupNo: '', roomingGroup: '', cabinType: '',
-    maxOccupancy: '', medicalNotes: '',
-  },
-  consent: { agreed: false, agreedAt: null, policyVersion: '2026-08-21' },
+  medicalNotes: '',
   validation: null,
+  consent: { agreed: false, agreedAt: null, policyVersion: '2026-08-21' },
 };
+
+function resetPassportDraft() {
+  AppState.imageStorageKey = null;
+  AppState.passport = {
+    koreanName: '', surname: '', givenNames: '', sex: 'F',
+    dateOfBirth: '', nationality: '', passportNumber: '',
+    dateOfIssue: '', dateOfExpiry: '',
+  };
+  AppState.medicalNotes = '';
+  AppState.validation = null;
+}

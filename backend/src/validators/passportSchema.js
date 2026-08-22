@@ -14,20 +14,17 @@ export const passportConfirmSchema = z.object({
   dateOfExpiry: dateStr,
 });
 
-export const contactAndGroupSchema = z.object({
-  phone: z.string().regex(/^01[0-9]-?\d{3,4}-?\d{4}$/, '휴대폰 번호 형식이 올바르지 않습니다.'),
-  groupNo: z.coerce.number().int().positive().optional(),
-  roomingGroup: z.coerce.number().int().positive().optional(),
-  cabinType: z.string().max(20).optional(),
-  maxOccupancy: z.coerce.number().int().positive().max(8).optional(),
-  medicalNotes: z.string().max(200).optional(),
-});
-
+/**
+ * 승객 1인 제출 스키마. 전화번호/일행·루밍/캐빈 정보는 더 이상 여기서 받지 않는다 —
+ * 예약 생성 시 직원이 이미 입력한 booking/booking_roster 값을 그대로 쓴다.
+ * rosterId가 null이면 "사전 명단에 없는 인원"으로 취급되어 match_status='extra'로 기록된다.
+ */
 export const submitPassportSchema = z.object({
-  uploadToken: z.string().min(10),
+  token: z.string().min(10),
   imageStorageKey: z.string().min(1),
   passport: passportConfirmSchema,
-  contact: contactAndGroupSchema,
+  rosterId: z.string().uuid().nullable(),
+  medicalNotes: z.string().max(200).optional(),
   consent: z.object({
     agreed: z.literal(true),
     agreedAt: z.string().datetime(),
